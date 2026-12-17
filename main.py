@@ -51,9 +51,20 @@ def validate_entry(entry: str) -> None:
         raise ValueError("entry must not have leading/trailing whitespace")
     if entry.count("\n") < 5:
         raise ValueError("entry must be laid out across several lines")
+    lines = entry.split("\n")
+    positions = []
     for section in REQUIRED_SECTIONS:
-        if section not in entry:
-            raise ValueError(f"entry is missing the {section} section")
+        if section not in lines:
+            raise ValueError(f"entry is missing the {section} section heading line")
+        positions.append(lines.index(section))
+    if positions != sorted(positions):
+        raise ValueError(
+            "sections must appear in order: " + ", ".join(REQUIRED_SECTIONS)
+        )
+    if any(not line.strip() and line for line in lines):
+        raise ValueError("blank lines must not contain spaces")
+    if "\n\n\n" in entry:
+        raise ValueError("entry must not contain consecutive blank lines")
     for char in entry:
         if char in "\r\t":
             raise ValueError("entry must use plain newlines, no tabs or CR")
@@ -74,8 +85,15 @@ def write_entry(entry: str, output_dir: Path) -> Path:
 
 
 def main(argv: list[str]) -> int:
+    if len(argv) > 2:
+        print("usage: python3 main.py [output_dir]", file=sys.stderr)
+        return 2
     output_dir = Path(argv[1]) if len(argv) > 1 else Path("/output")
-    path = write_entry(ENTRY, output_dir)
+    try:
+        path = write_entry(ENTRY, output_dir)
+    except (ValueError, OSError) as exc:
+        print(f"error: cannot write entry to {output_dir}: {exc}", file=sys.stderr)
+        return 1
     print(f"wrote {path} ({len(ENTRY)} characters)")
     return 0
 
